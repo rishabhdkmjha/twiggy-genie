@@ -4,6 +4,7 @@ import json
 import logging
 from pathlib import Path
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import Dish, Restaurant
@@ -43,6 +44,8 @@ def import_dataset(db: Session, dataset_dir: str | Path) -> dict[str, int]:
     d = Path(dataset_dir)
     stats = dict(restaurants_new=0, restaurants_updated=0, dishes_new=0, dishes_updated=0, skipped=0,
                  allergen_uncertain=0, unknown_veg_type=0)
+    # Avoid a SELECT and an autoflush per row on remote PostgreSQL.
+    restaurants = {row.id: row for row in db.scalars(select(Restaurant))}
     rest_ids = set()
     for r in _load(d, "restaurants"):
         try:
@@ -56,9 +59,10 @@ def import_dataset(db: Session, dataset_dir: str | Path) -> dict[str, int]:
             logger.warning("skip malformed restaurant %r: %s", r.get("id"), exc)
             stats["skipped"] += 1
             continue
-        row = db.get(Restaurant, rid)
+        row = restaurants.get(rid)
         if row is None:
-            db.add(Restaurant(id=rid, **vals))
+            restaurants[rid] = Restaurant(id=rid, **vals)
+            db.add(restaurants[rid])
             stats["restaurants_new"] += 1
         else:
             for k, v in vals.items():
@@ -66,6 +70,7 @@ def import_dataset(db: Session, dataset_dir: str | Path) -> dict[str, int]:
             stats["restaurants_updated"] += 1
         rest_ids.add(rid)
     db.flush()
+    dishes = {row.id: row for row in db.scalars(select(Dish))}
     for x in _load(d, "dishes"):
         try:
             did, rid = str(x["id"]).strip(), str(x["restaurant_id"]).strip()
@@ -86,9 +91,10 @@ def import_dataset(db: Session, dataset_dir: str | Path) -> dict[str, int]:
             logger.warning("skip malformed dish %r: %s", x.get("id"), exc)
             stats["skipped"] += 1
             continue
-        row = db.get(Dish, did)
+        row = dishes.get(did)
         if row is None:
-            db.add(Dish(id=did, **vals))
+            dishes[did] = Dish(id=did, **vals)
+            db.add(dishes[did])
             stats["dishes_new"] += 1
         else:
             for k, v in vals.items():
