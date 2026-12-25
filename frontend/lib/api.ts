@@ -5,10 +5,19 @@ export class ApiFailure extends Error {
   constructor(public status: number, public error: ApiError) { super(error.message); }
 }
 
+export const conversationKey = "tg_conversation";
+export const cities = ["Bengaluru", "Chennai", "Delhi", "Hyderabad", "Mumbai", "Pune"];
+
 export const tokenStore = {
   get: () => (typeof window === "undefined" ? null : window.localStorage.getItem("tg_token")),
-  set: (t: string) => window.localStorage.setItem("tg_token", t),
-  clear: () => window.localStorage.removeItem("tg_token"),
+  set: (t: string) => {
+    sessionStorage.removeItem(conversationKey);
+    window.localStorage.setItem("tg_token", t);
+  },
+  clear: () => {
+    sessionStorage.removeItem(conversationKey);
+    window.localStorage.removeItem("tg_token");
+  },
 };
 
 export async function api<T>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
@@ -20,7 +29,10 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
   if (res.status === 204) return undefined as T;
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const err: ApiError = body?.error ?? { code: "HTTP_" + res.status, message: body?.detail ? JSON.stringify(body.detail) : res.statusText };
+    const issue = Array.isArray(body?.detail) ? body.detail[0] : null;
+    const message = issue ? `${String(issue.loc?.at(-1) ?? "Input").replaceAll("_", " ")}: ${issue.msg}`
+      : typeof body?.detail === "string" ? body.detail : "The service is unavailable. Please try again.";
+    const err: ApiError = body?.error ?? { code: "HTTP_" + res.status, message };
     if (res.status === 401 && typeof window !== "undefined" && !path.startsWith("/api/auth")) { tokenStore.clear(); window.location.href = "/login"; }
     throw new ApiFailure(res.status, err);
   }

@@ -72,7 +72,23 @@ def test_redaction():
     assert "tg_" not in redact("header tg_abcdefghijklmnopqrstuv")
 
 
+async def test_search_only_matches_dishes_and_leaves_cart_alone(server):
+    agent, conv, tools, _ = mk(server, diet="veg", city="Delhi")
+    try:
+        events = await turn(agent, conv, "Show me veg biryani under 300")
+        reply = final(events).lower()
+        assert "biryani" in reply and "kathi roll" not in reply
+        assert [e.data["name"] for e in events if e.type == "tool_call"] == ["search_restaurants"]
+        events = await turn(agent, conv, "Show me paneer")
+        assert "paneer" in final(events).lower() and " at " in final(events)
+        assert not any(e.type == "tool_call" and e.data["name"] == "add_to_cart" for e in events)
+    finally:
+        await tools.close()
+
+
 def test_request_parser():
+    assert parse("show me South Indian food").query is None
+    assert parse("show me South Indian dosa").query == "dosa"
     r = parse("order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian")
     assert (r.budget, r.eta, r.min_spice, r.query) == (300, 30, 3, None)
     r = parse("order 10 paneer biryanis for the office")
@@ -234,7 +250,11 @@ async def test_chat_endpoint_streams_sse_and_persists_state(server, db):
     cid = re.search(r'"conversation_id": "(\w+)"', body).group(1)
     other = tok(server, diet="veg", city="Mumbai")
     assert httpx.get(f"{server}/api/chat/{cid}", headers={"Authorization": f"Bearer {other}"}).status_code == 404
-    assert httpx.get(f"{server}/api/chat/{cid}", headers=h).status_code == 200
+    saved = httpx.get(f"{server}/api/chat/{cid}", headers=h).json()
+    assert saved["has_pending_preview"] and "Order preview" in saved["messages"][-1]["text"]
+    assert "confirmation_id" not in json.dumps(saved)
+    httpx.delete(f"{server}/api/cart", headers=h).raise_for_status()
+    assert not httpx.get(f"{server}/api/chat/{cid}", headers=h).json()["has_pending_preview"]
     # unauthenticated
     assert httpx.post(f"{server}/api/chat", json={"message": "hi"}).status_code == 401
     del os.environ["LLM_PROVIDER"]; del os.environ["MCP_INTERNAL_URL"]; config.get_settings.cache_clear()

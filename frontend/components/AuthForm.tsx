@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { api, ApiFailure, tokenStore } from "@/lib/api";
+import { api, ApiFailure, cities, tokenStore } from "@/lib/api";
 
 const DIETS = ["veg", "nonveg", "jain", "eggetarian"];
 
@@ -20,7 +20,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       };
       const r = await api<{ token: string }>(`/api/auth/${mode === "login" ? "login" : "register"}`, { method: "POST", json: body });
       tokenStore.set(r.token); window.location.href = "/chat";
-    } catch (x) { setErr(x instanceof ApiFailure ? x.error.message : "Something went wrong"); } finally { setBusy(false); }
+    } catch (x) { setErr(x instanceof ApiFailure ? x.error.message : "Could not connect. Check your internet connection and try again."); } finally { setBusy(false); }
   }
 
   return (
@@ -35,7 +35,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
             <select className="input mt-1" value={f.diet} onChange={set("diet")}>{DIETS.map((d) => <option key={d}>{d}</option>)}</select></label>
           <input className="input" placeholder="Allergens, comma separated (e.g. peanut, dairy)" value={f.allergens} onChange={set("allergens")} />
           <div className="grid grid-cols-2 gap-3">
-            <input className="input" placeholder="City" value={f.city} onChange={set("city")} />
+            <select className="input" aria-label="City" value={f.city} onChange={set("city")}>{cities.map(city => <option key={city}>{city}</option>)}</select>
             <input className="input" type="number" min={1} placeholder="Default budget ₹" value={f.budget} onChange={set("budget")} />
           </div></>)}
         {err && <p role="alert" className="text-sm text-red-600">{err}</p>}

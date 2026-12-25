@@ -46,7 +46,7 @@ def parse(text: str) -> Req:
     t = re.sub(r"\b(ek|do|teen)\s+(?=paneer|dosa|biryani|idli|samosa)", lambda m: str(_NUM[m[1]]) + " ", t)
     t = re.sub(r"\b(chahiye|mujhe|bhai|mangao|karo|kar do|de do)\b", " ", t)
     t = re.sub(r"(\d+)\s*(?:rupaye|rupees)?\s*ke andar", r"under \1", t)
-    t = re.sub(r"\b(show|find|browse|list|suggest|recommend)\b", " ", t) if "from " not in t else t
+    t = re.sub(r"\b(show|find|browse|list|suggest|recommend)\b", " ", t)
     r = Req(text=text)
     if re.search(r"\bcancel\b", t):
         r.kind = "cancel"
@@ -80,13 +80,16 @@ def parse(text: str) -> Req:
                 r.qty = _NUM[w]
                 break
     for k, v in _CUISINES.items():
-        if k in t:
+        if re.search(rf"\b{k}\b", t):
             r.cuisine = v
             break
     m = re.search(r"\bfrom ([a-z' ]+?\s*\d+|[a-z' ]+?)(?:,|\.|$|\s+(?:whatever|please|and)\b)", t)
     if m and r.kind == "order":
         r.restaurant = m.group(1).strip()
     cleaned = _DROP.sub(" ", t)
+    for phrase, cuisine in _CUISINES.items():
+        if cuisine == r.cuisine:
+            cleaned = re.sub(rf"\b{phrase}\b", " ", cleaned)
     if r.restaurant:
         cleaned = cleaned.replace(r.restaurant, " ")
     toks = [w for w in re.findall(r"[a-z]+", cleaned) if w not in _STOP and w not in _NUM and w not in _CUISINES
@@ -223,6 +226,8 @@ class RuleBasedProvider:
                 args["max_spice"] = r.max_spice
             if r.restaurant:
                 args["query"] = r.restaurant
+            elif args.get("query"):
+                args["dish_only"] = True
             return call("search_restaurants", args)
 
         if names[-1] == "search_restaurants":
@@ -239,21 +244,28 @@ class RuleBasedProvider:
                     return say(f"I couldn't find a restaurant called '{r.restaurant}' in your city. Which one did you "
                                "mean?" + (f" Close matches: {', '.join(pick)}." if pick else ""))
                 cands = _dishes({"results": hit})
-            if r.query:
+            if r.restaurant and r.query:
                 cands = [x for x in cands if all(w.rstrip("s") in x["name"].lower() for w in r.query.split())]
-            if cands and re.search(r"\b(show|find|browse|recommend|list|suggest)\b", text, re.I) and not re.search(r"\border\b", text, re.I):
+            if cands and re.search(r"\b(show|find|browse|recommend|list|suggest)\b", text, re.I):
+                restaurants = {h["restaurant"]["id"]: h["restaurant"]["name"] for h in d["results"]}
                 return say("Here are matching dishes before delivery:\n" + "\n".join(
-                    f"• {x['name']} — ₹{x['price']} · {x['eta_minutes']} min" for x in cands[:3]))
+                    f"• {x['name']} at {restaurants[x['restaurant_id']]} — ₹{x['price']} · {x['eta_minutes']} min" for x in cands[:3]))
             if cands:
                 return call("add_to_cart", {"dish_id": cands[0]["id"], "quantity": r.qty, "clear_existing": False,
                                             **({"max_total": r.budget} if r.budget else {})})
-            hidden = d.get("excluded_by_safety_count", 0)
-            why = (d.get("excluded_examples") or [{}])[0].get("reason")
-            if hidden:
+            examples = d.get("excluded_examples") or []
+            if r.restaurant and r.query:
+                examples = [x for x in examples if all(w.rstrip("s") in x["dish"].lower() for w in r.query.split())]
+            city = (state.get("profile") or {}).get("city") or "your city"
+            if examples:
+                why = examples[0].get("reason")
+                if r.query and len({x["dish"] for x in examples}) > 1:
+                    return say(f"I found {r.query} in {city}, but none matched your dietary preferences and filters. "
+                               "Nothing was added. Try a different dish in Browse.")
                 return say(f"I can't offer that: {why or 'it conflicts with your diet or allergens'}. I didn't add anything. "
                            "Want me to look for a different dish?")
-            return say("I couldn't find a match for that in your city with your preferences. Could you relax the "
-                       "budget or pick another cuisine?")
+            return say(f"I couldn't find {r.query or 'a matching dish'} in {city} with these filters. "
+                       "Try another dish or check Browse for available options.")
 
         if names[-1] == "add_to_cart":
             return call("preview_order", {**({"max_total": r.budget} if r.budget else {})})

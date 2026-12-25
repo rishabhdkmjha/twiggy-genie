@@ -98,7 +98,7 @@ def add_item(db: Session, user: User, dish_id: str, quantity: int = 1, *, replac
         if not clear_existing or quantity == 0:
             raise ConflictError("CART_RESTAURANT_MISMATCH",
                                 "Your cart has items from another restaurant. One order can only contain one "
-                                "restaurant. Retry with clear_existing=true to start a new cart.",
+                                "restaurant. Remove the current items in Cart first, or choose a dish from the same restaurant.",
                                 details={"cart_restaurant_id": cart.restaurant_id})
         current = {}
     existing_qty = current[dish.id].quantity if dish.id in current else 0

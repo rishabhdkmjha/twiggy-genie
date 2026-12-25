@@ -44,7 +44,7 @@ def search_restaurants(db: Session, user: User, *, query: str | None = None, cui
                        max_price: int | None = None, min_rating: float | None = None,
                        max_eta_minutes: int | None = None, city: str | None = None,
                        min_spice: int | None = None, max_spice: int | None = None, veg_only: bool = False,
-                       include_closed: bool = False, limit: int = 8, dishes_per_restaurant: int = 4) -> SearchResult:
+                       dish_only: bool = False, include_closed: bool = False, limit: int = 8, dishes_per_restaurant: int = 4) -> SearchResult:
     city = (city or user.city).strip()
     stmt = select(Restaurant).options(selectinload(Restaurant.dishes)).where(Restaurant.city.ilike(city.replace("!", "!!").replace("%", "!%").replace("_", "!_"), escape="!"))
     if cuisine:
@@ -67,7 +67,8 @@ def search_restaurants(db: Session, user: User, *, query: str | None = None, cui
             dish_blob = d.name.lower()
             if re.search(r"jamun|kulfi|cake|brownie|ice cream|rasmalai|jalebi|kheer|halwa|rasgulla|laddu|barfi|mousse|pudding|custard|sandesh|shrikhand|chikki|rabri", dish_blob):
                 dish_blob += " dessert"
-            if toks and not any(all(_match(t, blob) for t in toks) for blob in (dish_blob, rest_blob)):
+            if toks and not all(_match(t, dish_blob) for t in toks) and (
+                    dish_only or not all(_match(t, rest_blob) for t in toks)):
                 continue
             if veg_only and d.veg_type != "veg":
                 continue

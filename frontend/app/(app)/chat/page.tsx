@@ -6,24 +6,35 @@ import { useOrderEvents } from "@/hooks/useOrderEvents";
 import { CartPanel } from "@/components/CartPanel";
 import { TraceView } from "@/components/TraceView";
 
-const SUGGESTIONS = ["Order something spicy under ₹300, no peanuts", "A vegetarian dinner without dairy under ₹350", "Chicken biryani for two", "Track my order"];
+const SUGGESTIONS = ["Show me paneer under ₹300", "Find South Indian food", "Suggest something spicy", "Show me desserts"];
 
 function Text({ text }: { text: string }) {  // minimal **bold** rendering; no HTML injection
   return <>{text.split(/(\*\*[^*]+\*\*)/g).map((p, i) => p.startsWith("**") ? <strong key={i}>{p.slice(2, -2)}</strong> : <span key={i}>{p}</span>)}</>;
 }
 
 export default function ChatPage() {
+  const [cartError, setCartError] = useState(false);
   const [cart, setCart] = useState<Cart | null>(null);
   const [input, setInput] = useState(""); const [live, setLive] = useState<string[]>([]);
-  const refreshCart = useCallback(() => { api<Cart>("/api/cart").then(setCart).catch(() => {}); }, []);
-  const { pending, messages, busy, send } = useChat(refreshCart);
+  const cartRequest = useRef<AbortController | null>(null);
+  const refreshCart = useCallback(() => {
+    cartRequest.current?.abort();
+    const ctrl = new AbortController();
+    cartRequest.current = ctrl;
+    api<Cart>("/api/cart", { signal: ctrl.signal }).then(c => {
+      if (!ctrl.signal.aborted) { setCart(c); setCartError(false); }
+    }).catch(() => { if (!ctrl.signal.aborted) setCartError(true); });
+  }, []);
+  const { pending, messages, busy, send, restoring, restoreFailed } = useChat(refreshCart);
   const bottom = useRef<HTMLDivElement>(null);
-  useEffect(refreshCart, [refreshCart]);
+  useEffect(() => { refreshCart(); return () => cartRequest.current?.abort(); }, [refreshCart]);
   useEffect(() => { bottom.current?.scrollIntoView({ behavior: "smooth" }); }, [messages, live]);
   useOrderEvents(useCallback((e) => setLive((l) => [...l, `Order ${e.order_id.slice(0, 8)} is now ${e.status.replaceAll("_", " ")}`]), []));
 
+  if (restoring) return <p role="status">Loading chat…</p>;
+  if (restoreFailed) return <p role="alert">Could not restore chat. <button className="btn-ghost" onClick={() => location.reload()}>Retry</button></p>;
   const awaitingConfirm = !busy && pending;
-  const submit = (t: string) => { setInput(""); send(t); };
+  const submit = (t: string) => { if (busy || !t.trim()) return; setInput(""); send(t.trim()); };
 
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_300px]">
@@ -43,7 +54,7 @@ export default function ChatPage() {
           <div ref={bottom} />
         </div>
         {awaitingConfirm && (
-          <div className="flex items-center gap-2 border-t bg-brand-50 px-4 py-2 text-sm">
+          <div className="flex flex-wrap items-center gap-2 border-t bg-brand-50 px-4 py-2 text-sm">
             <span className="flex-1">Ready to order?</span>
             <button className="btn-ghost" onClick={() => submit("no, let me change something")}>Change</button>
             <button className="btn" onClick={() => submit("confirm")}>Confirm order</button>
@@ -53,7 +64,7 @@ export default function ChatPage() {
           <button className="btn" disabled={busy || !input.trim()}>{busy ? "…" : "Send"}</button>
         </form>
       </section>
-      <CartPanel cart={cart} />
+      {cartError ? <p role="alert">Could not refresh cart. <button className="btn-ghost" onClick={refreshCart}>Retry</button></p> : cart ? <CartPanel cart={cart} /> : <p role="status">Loading cart…</p>}
     </div>
   );
 }

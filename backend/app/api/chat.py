@@ -5,6 +5,7 @@ GET  /api/events                              -> SSE: order_status pushes (+ hea
 GET  /api/chat/{id}                           -> persisted transcript (owner only)
 The agent reaches the commerce backend ONLY through the MCP server, using the caller's own bearer token."""
 import asyncio
+from datetime import datetime, timezone
 import json
 import os
 
@@ -21,7 +22,8 @@ from app.api.deps import current_user
 from app.core.config import get_settings
 from app.core.db import get_db, get_sessionmaker
 from app.core.errors import NotFoundError
-from app.models import Conversation, User
+from app.models import Confirmation, Conversation, User
+from app.services.lifecycle import aware
 from app.security.tokens import parse_bearer
 from app.services.events import bus
 
@@ -114,7 +116,11 @@ async def chat(body: ChatIn, authorization: str | None = Header(default=None), u
 @router.get("/chat/{conversation_id}")
 def transcript(conversation_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
     c = _load(db, user, conversation_id)
-    return {"conversation_id": c.id, "messages": [{"role": m["role"], "text": m["text"]} for m in c.messages if m["role"] in ("user", "assistant") and m["text"]]}
+    preview = (c.state or {}).get("pending_preview")
+    conf = db.get(Confirmation, preview["confirmation_id"]) if preview else None
+    active = bool(conf and conf.user_id == user.id and not conf.used_at and not conf.invalidated_at
+                  and aware(conf.expires_at) > datetime.now(timezone.utc))
+    return {"conversation_id": c.id, "has_pending_preview": active, "messages": [{"role": m["role"], "text": m["text"]} for m in c.messages if m["role"] in ("user", "assistant") and m["text"]]}
 
 
 @router.get("/events")

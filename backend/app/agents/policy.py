@@ -20,7 +20,7 @@ def is_explicit_confirmation(text: str) -> bool:
     return bool(_YES.match(t) or _CONFIRM_PHRASE.match(t))
 
 
-_FOODISH = re.compile(r"\b(usual|same as last time|biryani|paneer|chicken|mutton|dosa|idli|rice|curry|chaat|dessert|sweet|pizza|burger|thali|"
+_FOODISH = re.compile(r"\b(usual|same as last time|biryani|paneer|chicken|mutton|dosa|idli|rice|curry|chaat|desserts?|sweets?|pizza|burger|thali|"
                       r"roll|noodles|chinese|south indian|north indian|seafood|salad|healthy|jain|veg|vegetarian|"
                       r"spicy|lunch|dinner|breakfast|snack|food|egg|fish|prawn|order from|restaurant|dal|roti|"
                       r"paratha|samosa|gulab|brownie|khichdi|upma|vada|tikka|masala|bhel|pav|dabeli|pani puri)\b", re.I)

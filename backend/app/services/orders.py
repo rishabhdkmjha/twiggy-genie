@@ -74,9 +74,9 @@ def place_order(db: Session, user: User, confirmation_id: str, confirm_high_valu
         raise GuardrailViolation("CONFIRMATION_USED", "This confirmation was already used to place an order")
     if conf.invalidated_at is not None:
         raise GuardrailViolation("CONFIRMATION_INVALIDATED",
-                                 "The cart changed after this preview. Call preview_order again.")
+                                 "Your cart or profile changed. Preview your order again.")
     if aware(conf.expires_at) <= now:
-        raise GuardrailViolation("CONFIRMATION_EXPIRED", "This confirmation expired. Call preview_order again.")
+        raise GuardrailViolation("CONFIRMATION_EXPIRED", "This preview expired. Preview your order again.")
     if conf.requires_high_value_ack and not confirm_high_value:
         raise GuardrailViolation("HIGH_VALUE_CONFIRMATION_REQUIRED",
                                  f"Orders above ₹{get_settings().high_value_threshold} need a second explicit "
