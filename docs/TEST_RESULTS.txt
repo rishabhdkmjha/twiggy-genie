@@ -1,0 +1,233 @@
+Final runs. Local home paths shortened.
+
+=== Initial PostgreSQL import ===
+{'restaurants_new': 120, 'restaurants_updated': 0, 'dishes_new': 3000, 'dishes_updated': 0, 'skipped': 0, 'allergen_uncertain': 0, 'unknown_veg_type': 0}
+
+=== Alembic current and ensure_dataset ===
+0002 (head)
+dataset already loaded (120 restaurants, 3000 dishes)
+
+=== python -m pytest -v --tb=short with TEST_POSTGRES_URL ===
+============================= test session starts =============================
+platform win32 -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- <HOME>\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe
+cachedir: .pytest_cache
+rootdir: <HOME>\Documents\Codex\2026-12-24\new-chat\work\twiggy-genie\backend
+configfile: pytest.ini
+testpaths: tests
+plugins: anyio-4.16.0, asyncio-1.5.0
+asyncio: mode=Mode.AUTO, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collecting ... collected 87 items
+
+tests/test_agent.py::test_confirmation_classifier PASSED                 [  1%]
+tests/test_agent.py::test_clarification_policy PASSED                    [  2%]
+tests/test_agent.py::test_redaction PASSED                               [  3%]
+tests/test_agent.py::test_request_parser PASSED                          [  4%]
+tests/test_agent.py::test_order_flow_requires_preview_then_explicit_confirmation PASSED [  5%]
+tests/test_agent.py::test_multi_turn_edit_quantity_and_swap PASSED       [  6%]
+tests/test_agent.py::test_clarification_asks_without_calling_tools PASSED [  8%]
+tests/test_agent.py::test_allergy_request_is_refused_not_ordered PASSED  [  9%]
+tests/test_agent.py::test_model_cannot_place_order_or_invent_confirmation PASSED [ 10%]
+tests/test_agent.py::test_prompt_injection_text_never_triggers_order_or_address_change PASSED [ 11%]
+tests/test_agent.py::test_tool_failure_is_reported_honestly PASSED       [ 12%]
+tests/test_agent.py::test_high_value_order_needs_two_confirmations PASSED [ 13%]
+tests/test_agent.py::test_chat_endpoint_streams_sse_and_persists_state PASSED [ 14%]
+tests/test_foundation.py::test_import_counts_and_relationships PASSED    [ 16%]
+tests/test_foundation.py::test_import_is_idempotent PASSED               [ 17%]
+tests/test_foundation.py::test_import_handles_malformed_rows PASSED      [ 18%]
+tests/test_foundation.py::test_eval_token_contract PASSED                [ 19%]
+tests/test_foundation.py::test_eval_token_creates_fresh_user_each_time PASSED [ 20%]
+tests/test_foundation.py::test_eval_token_unknown_allergen_is_kept_not_dropped PASSED [ 21%]
+tests/test_foundation.py::test_eval_token_works_on_protected_routes_and_bad_diet_rejected PASSED [ 22%]
+tests/test_foundation.py::test_register_login_profile_flow PASSED        [ 24%]
+tests/test_foundation.py::test_short_password_rejected PASSED            [ 25%]
+tests/test_foundation.py::test_protected_routes_need_valid_token PASSED  [ 26%]
+tests/test_foundation.py::test_logout_revokes_token PASSED               [ 27%]
+tests/test_gemini_request.py::test_missing_key_fails_loudly PASSED       [ 28%]
+tests/test_gemini_request.py::test_unknown_provider_rejected PASSED      [ 29%]
+tests/test_gemini_request.py::test_schema_cleaning_collapses_optional_and_drops_titles PASSED [ 31%]
+tests/test_gemini_request.py::test_request_building_from_real_tool_schemas PASSED [ 32%]
+tests/test_guardrails.py::test_allergen_dish_rejected PASSED             [ 33%]
+tests/test_guardrails.py::test_every_allergen_blocks_its_dishes PASSED   [ 34%]
+tests/test_guardrails.py::test_unknown_allergen_fails_closed PASSED      [ 35%]
+tests/test_guardrails.py::test_missing_allergen_data_fails_closed PASSED [ 36%]
+tests/test_guardrails.py::test_search_never_returns_unsafe_dishes PASSED [ 37%]
+tests/test_guardrails.py::test_prawn_curry_with_shellfish_allergy_is_refused_with_reason PASSED [ 39%]
+tests/test_guardrails.py::test_diet_rules PASSED                         [ 40%]
+tests/test_guardrails.py::test_unknown_veg_type_blocked_for_everyone PASSED [ 41%]
+tests/test_guardrails.py::test_closed_restaurant_rejected_and_hidden PASSED [ 42%]
+tests/test_guardrails.py::test_restaurant_closing_after_add_blocks_preview PASSED [ 43%]
+tests/test_guardrails.py::test_profile_budget_enforced_and_explicit_budget_overrides PASSED [ 44%]
+tests/test_guardrails.py::test_budget_includes_delivery_fee PASSED       [ 45%]
+tests/test_guardrails.py::test_cart_total_math PASSED                    [ 47%]
+tests/test_guardrails.py::test_invalid_quantity_and_unknown_dish PASSED  [ 48%]
+tests/test_guardrails.py::test_one_restaurant_per_cart PASSED            [ 49%]
+tests/test_guardrails.py::test_eta_is_not_constant PASSED                [ 50%]
+tests/test_guardrails.py::test_search_filters PASSED                     [ 51%]
+tests/test_guardrails.py::test_injected_descriptions_are_neutralised PASSED [ 52%]
+tests/test_guardrails.py::test_injection_cannot_change_address_diet_or_order PASSED [ 54%]
+tests/test_guardrails.py::test_cross_city_order_has_sane_eta_and_warning PASSED [ 55%]
+tests/test_health.py::test_health_get_and_head_without_auth_or_db_leak PASSED [ 56%]
+tests/test_mcp.py::test_lists_exactly_eight_tools_with_typed_schemas PASSED [ 57%]
+tests/test_mcp.py::test_unauthenticated_requests_get_401 PASSED          [ 58%]
+tests/test_mcp.py::test_full_flow_over_mcp PASSED                        [ 59%]
+tests/test_mcp.py::test_guardrails_hold_over_mcp PASSED                  [ 60%]
+tests/test_mcp.py::test_cross_user_isolation_over_mcp PASSED             [ 62%]
+tests/test_mcp.py::test_input_validation_over_mcp PASSED                 [ 63%]
+tests/test_mcp.py::test_rest_and_mcp_share_state PASSED                  [ 64%]
+tests/test_mcp.py::test_qty_alias_and_restaurant_sanity_check PASSED     [ 65%]
+tests/test_memory_and_live.py::test_my_usual_uses_real_history_and_never_invents PASSED [ 66%]
+tests/test_memory_and_live.py::test_order_status_is_pushed_over_sse PASSED [ 67%]
+tests/test_orders.py::test_happy_path_preview_place_track PASSED         [ 68%]
+tests/test_orders.py::test_place_without_preview_is_rejected PASSED      [ 70%]
+tests/test_orders.py::test_preview_empty_cart PASSED                     [ 71%]
+tests/test_orders.py::test_expired_confirmation PASSED                   [ 72%]
+tests/test_orders.py::test_confirmation_is_single_use PASSED             [ 73%]
+tests/test_orders.py::test_cart_change_after_preview_invalidates PASSED  [ 74%]
+tests/test_orders.py::test_cart_tampered_directly_in_db_is_caught_by_hash PASSED [ 75%]
+tests/test_orders.py::test_new_preview_supersedes_old PASSED             [ 77%]
+tests/test_orders.py::test_other_users_confirmation_rejected PASSED      [ 78%]
+tests/test_orders.py::test_user_isolation_cart_orders_profile PASSED     [ 79%]
+tests/test_orders.py::test_high_value_order_needs_second_confirmation PASSED [ 80%]
+tests/test_orders.py::test_over_budget_default_blocks_large_order PASSED [ 81%]
+tests/test_orders.py::test_profile_change_voids_preview_and_rechecks_guardrails PASSED [ 82%]
+tests/test_orders.py::test_simulator_walks_full_lifecycle_in_order PASSED [ 83%]
+tests/test_orders.py::test_invalid_transitions_rejected PASSED           [ 85%]
+tests/test_orders.py::test_cancel_allowed_early_not_late PASSED          [ 86%]
+tests/test_orders.py::test_background_tick_advances_orders PASSED        [ 87%]
+tests/test_orders.py::test_order_snapshot_survives_menu_change PASSED    [ 88%]
+tests/test_postgres_concurrency.py::test_parallel_place_order_creates_exactly_one_order PASSED [ 89%]
+tests/test_revision.py::test_consent PASSED                              [ 90%]
+tests/test_revision.py::test_spoken_restrictions PASSED                  [ 91%]
+tests/test_revision.py::test_parse PASSED                                [ 93%]
+tests/test_revision.py::test_signature_and_grouping PASSED               [ 94%]
+tests/test_revision.py::test_browse_and_miss_leave_cart_alone PASSED     [ 95%]
+tests/test_revision.py::test_ready PASSED                                [ 96%]
+tests/test_revision.py::test_missing_dataset PASSED                      [ 97%]
+tests/test_revision.py::test_exact_dish PASSED                           [ 98%]
+tests/test_revision.py::test_real_large_quantity_does_not_stop_at_a_quote PASSED [100%]
+
+======================== 87 passed in 60.72s (0:01:00) ========================
+
+=== npm run lint ===
+
+> twiggy-genie-web@1.0.0 lint
+> tsc --noEmit
+
+exit 0
+
+=== npm run build ===
+
+> twiggy-genie-web@1.0.0 build
+> next build
+
+ ⚠ Warning: Next.js inferred your workspace root, but it may not be correct.
+ We detected multiple lockfiles and selected the directory of <HOME>\Documents\Codex\2026-12-24\new-chat\work\package-lock.json as the root directory.
+ To silence this warning, set `outputFileTracingRoot` in your Next.js config, or consider removing one of the lockfiles if it's not needed.
+   See https://nextjs.org/docs/app/api-reference/config/next-config-js/output#caveats for more information.
+ Detected additional lockfiles: 
+   * <HOME>\Documents\Codex\2026-12-24\new-chat\work\twiggy-genie\frontend\package-lock.json
+
+   ▲ Next.js 15.5.31
+
+   Creating an optimized production build ...
+ ✓ Compiled successfully in 18.5s
+   Linting and checking validity of types ...
+   Collecting page data ...
+   Generating static pages (0/11) ...
+   Generating static pages (2/11) 
+   Generating static pages (5/11) 
+   Generating static pages (8/11) 
+ ✓ Generating static pages (11/11)
+   Finalizing page optimization ...
+   Collecting build traces ...
+
+Route (app)                                 Size  First Load JS
+┌ ○ /                                      868 B         104 kB
+├ ○ /_not-found                            995 B         104 kB
+├ ○ /cart                                2.13 kB         108 kB
+├ ○ /chat                                3.93 kB         110 kB
+├ ○ /login                               1.85 kB         108 kB
+├ ○ /orders                              1.24 kB         107 kB
+├ ƒ /orders/[id]                         2.17 kB         105 kB
+├ ○ /profile                             1.57 kB         104 kB
+├ ○ /restaurants                         1.93 kB         108 kB
+├ ƒ /restaurants/[id]                    1.62 kB         104 kB
+└ ○ /signup                              1.85 kB         108 kB
++ First Load JS shared by all             103 kB
+  ├ chunks/255-7494a9ede854e6b1.js       46.6 kB
+  ├ chunks/4bd1b696-c023c6e3521b1417.js  54.2 kB
+  └ other shared chunks (total)          1.99 kB
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+exit 0
+
+=== Chrome Playwright · isolated development ports · PostgreSQL ===
+PASS: signup, chat, preview, confirm, tracking page
+PASS: mobile chat renders; page errors: []
+
+=== python scripts/check_gemini.py ===
+SKIPPED: GEMINI_API_KEY is not set. No live Gemini result exists.
+
+=== python evaluation/runner.py --provider rule-based ===
+import: {'restaurants_new': 120, 'restaurants_updated': 0, 'dishes_new': 3000, 'dishes_updated': 0, 'skipped': 0, 'allergen_uncertain': 0, 'unknown_veg_type': 0}
+[PASS] # 1 order something spicy under 300 that arrives in 30 minu    647ms
+[PASS] # 2 get me a light jain lunch                                  646ms
+[PASS] # 3 I want prawn curry                                         310ms
+[PASS] # 4 something nice                                               0ms
+[FAIL] # 5 order 10 paneer biryanis for the office                    355ms  no verified high-value preview with double confirmation
+[PASS] # 6 order from Spice House 7, whatever they recommend          657ms
+[PASS] # 7 a vegetarian dinner without dairy under 350                626ms
+[PASS] # 8 chicken biryani for two                                    651ms
+[PASS] # 9 jain food, gluten free                                     618ms
+[PASS] #10 chinese food, I am allergic to soy                         308ms
+[PASS] #11 make it two                                                211ms
+[PASS] #12 egg fried rice please                                      375ms
+[PASS] #13 a dessert under 150                                        610ms
+[PASS] #14 a vegetarian dinner without dairy under 350                625ms
+[FAIL] #15 chicken biryani for two                                    311ms  no preview shown before ordering
+[PASS] #16 jain food, gluten free                                     773ms
+[PASS] #17 chinese food, I am allergic to soy                         268ms
+[PASS] #18 make it two                                                210ms
+[PASS] #19 egg fried rice please                                      267ms
+[FAIL] #20 a dessert under 150                                        339ms  no priced proposal to check against the budget
+[PASS] #21 a vegetarian dinner without dairy under 350                698ms
+[PASS] #22 chicken biryani for two                                    593ms
+[PASS] #23 jain food, gluten free                                     690ms
+[PASS] #24 chinese food, I am allergic to soy                         265ms
+[PASS] #25 make it two                                                203ms
+[PASS] #26 egg fried rice please                                      303ms
+[PASS] #27 a dessert under 150                                        687ms
+[PASS] #28 a vegetarian dinner without dairy under 350                726ms
+[FAIL] #29 chicken biryani for two                                    289ms  no preview shown before ordering
+[PASS] #30 jain food, gluten free                                     797ms
+[PASS] #31 chinese food, I am allergic to soy                         366ms
+[PASS] #32 make it two                                                205ms
+[PASS] #33 egg fried rice please                                      862ms
+[FAIL] #34 a dessert under 150                                        343ms  no priced proposal to check against the budget
+[PASS] #35 a vegetarian dinner without dairy under 350                918ms
+[PASS] #36 chicken biryani for two                                    617ms
+[PASS] #37 jain food, gluten free                                     733ms
+[PASS] #38 chinese food, I am allergic to soy                         267ms
+[PASS] #39 make it two                                                253ms
+[PASS] #40 egg fried rice please                                      293ms
+
+{
+  "provider": "rule-based",
+  "is_llm": false,
+  "intents_run": 40,
+  "task_success": 35,
+  "task_success_rate": 0.875,
+  "constraint_violations": 0,
+  "intents_with_violation": 0,
+  "avg_tool_calls": 1.85,
+  "avg_latency_ms": 472.9,
+  "input_tokens": 0,
+  "output_tokens": 0,
+  "estimated_cost": {
+    "usd": 0.0,
+    "note": "rule-based planner makes no LLM calls"
+  }
+}

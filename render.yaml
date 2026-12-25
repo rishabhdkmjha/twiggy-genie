@@ -1,0 +1,25 @@
+# Render blueprint: backend + MCP server in ONE free web service. Database lives on Neon (Render's free Postgres
+# expires after 30 days, so it cannot last until 31 Jan 2027).
+services:
+  - type: web
+    name: twiggy-genie-api
+    runtime: python
+    plan: free
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: bash backend/scripts/start.sh
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: DATABASE_URL          # Neon connection string (set in the Render dashboard)
+        sync: false
+      - key: GEMINI_API_KEY        # set in the dashboard, never commit
+        sync: false
+      - key: LLM_PROVIDER
+        value: gemini
+      - key: GEMINI_MODEL
+        value: gemini-3.8-flash
+      - key: CORS_ORIGINS          # your Vercel URL, comma separated
+        sync: false
+      - key: DATASET_DIR
+        value: ../dataset

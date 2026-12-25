@@ -1,0 +1,22 @@
+# secrets / env
+.env
+*.env.local
+.env.*
+!.env.example
+!.env.local.example
+# dataset is NOT committed; fetch with scripts/download_dataset.py
+dataset/*
+!dataset/.gitkeep
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.db
+.pytest_cache/
+# node
+node_modules/
+.next/
+# evaluation raw outputs (summaries in evaluation/reports are committed)
+evaluation/reports/*.tmp
+*.tsbuildinfo
