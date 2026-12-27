@@ -1,157 +1,218 @@
+<div align="center">
+
 # Twiggy Genie
 
-> Start with the [PowerShell setup and deployment checklist](docs/DEPLOYMENT.md). Read the [engineering audit](docs/FINAL_AUDIT.md), [actual test output](docs/TEST_RESULTS.txt) and [demo plan](docs/DEMO.md). Earlier reports describe prior builds.
+**Find a dish, check the full price, and confirm a simulated order in chat.**
 
-AI food ordering for the **India AI Open, Round 2 (AI Engineer)**. Discover restaurants, search dishes, manage a cart,
-preview, confirm and track orders by chatting, either in the Genie web app or from any MCP client (Claude Desktop,
-Cursor, MCP Inspector). The agent uses the same MCP endpoint as external clients. Browser controls also use REST.
+[**Try the live demo**](https://twiggy-genie-api-p2kt.onrender.com/) · [Explore the API](https://twiggy-genie-api-p2kt.onrender.com/docs) · [Connect an MCP client](#connect-an-mcp-client) · [Run locally](#run-locally)
 
-> **Honest status (read first).** Local verification only. **Not done / not verified:**
-> nothing is deployed yet (no Neon/Render/Vercel accounts were available), and the Gemini agent has **never been run
-> against the live Gemini API** (no key was available). Evaluation numbers below are for a deterministic rule-based
-> planner, not an LLM. See [Known limitations](#known-limitations) and [Feature status](#feature-status).
+**6 cities** &nbsp;·&nbsp; **120 restaurants** &nbsp;·&nbsp; **3,000 dishes** &nbsp;·&nbsp; **8 MCP tools**
 
-## Architecture
+*India AI Open · Round 2 · AI Engineer*
 
+</div>
+
+Twiggy Genie is a food-ordering assistant built around one question. **How much can an agent do before it needs your permission?** Genie can search menus, check dietary preferences, edit a cart and calculate delivery costs. You review the total and decide whether to place the order.
+
+The web app and external clients use the same ordering rules. You can start in chat, switch to the menu to compare dishes, and return to your conversation in the same browser tab.
+
+> [!NOTE]
+> The public demo uses a **rule-based planner** and simulated delivery. No money changes hands and no food is dispatched. Gemini is an optional provider. The free Render instance may take a minute to wake up.
+
+## Try it in two minutes
+
+1. [Create a demo account](https://twiggy-genie-api-p2kt.onrender.com/signup) with a fictional email and a unique test password. Choose **Delhi** and **veg** to follow the example. Use fictional details throughout.
+2. Ask **“Show me paneer”** to compare restaurants, prices and delivery estimates. Browsing leaves your cart unchanged.
+3. Say **“Order a paneer dish”** to see the full cost. Try **“Make it two”** to get a revised preview.
+4. Review the latest total. Choose **Confirm order** to start the simulation, or **Change** to keep editing. Open **Orders** to follow the delivery.
+
+<table>
+<tr><th align="left">Example from the live demo</th><th align="right">Amount</th></tr>
+<tr><td>1 × Chilli Paneer · Royal Point 3</td><td align="right">₹184</td></tr>
+<tr><td>Delivery to Delhi · Estimated arrival in 49 min</td><td align="right">₹29</td></tr>
+<tr><td><strong>Total awaiting confirmation</strong></td><td align="right"><strong>₹213</strong></td></tr>
+</table>
+
+The menu, delivery fee and ETA depend on your profile and restaurant. The catalog covers Bengaluru, Chennai, Delhi, Hyderabad, Mumbai and Pune.
+
+## What happens before checkout
+
+| Situation | How Genie responds |
+| --- | --- |
+| A dish conflicts with your saved diet or allergens | Search filters it out. The server checks again when you edit the cart and place an order. |
+| You set a spending limit | The cart checks the total including delivery. Search prices are per dish. |
+| You pick another restaurant | The web app asks before replacing your existing cart. |
+| You change your cart or profile | The previous preview becomes invalid. A fresh preview is required. |
+| You confirm twice | A preview can be used only once and expires after 10 minutes. Orders above ₹2,000 require a second explicit confirmation in chat. |
+| You change your mind after checkout | Cancellation is available while the order is `PLACED` or `ACCEPTED`. |
+
+Menu data cannot establish kitchen cross-contact. Genie blocks ordering when it cannot verify a saved allergen against the catalog.
+
+## How it works
+
+```mermaid
+flowchart TD
+    A["Browser"] -->|"HTTPS"| B["Next.js web app"]
+    B -->|"REST and server-sent events"| C["FastAPI"]
+    C -->|"Chat"| D["Genie runtime and planner"]
+    D -->|"User-scoped tool calls"| E["MCP server"]
+    F["External MCP client"] -->|"Streamable HTTP via /mcp"| B
+    B -->|"/mcp"| E
+    C -->|"Browse and checkout"| G["Catalog, cart and order services"]
+    E --> G
+    G --> H[("PostgreSQL on Neon")]
 ```
-Genie web (Next.js, Vercel) ──REST + SSE──►  FastAPI (Render) ──► services/ ──► Neon PostgreSQL
-External MCP clients ──Streamable HTTP /mcp──►  (same process)        ▲
-Genie agent (runtime + provider) ──MCP over HTTP, user's own token────┘
+
+**Next.js 15, React 19, TypeScript and Tailwind CSS** power the web interface. **Python, FastAPI, SQLAlchemy and Alembic** handle the API, data and migrations. The [Render blueprint](render.yaml) runs Next.js and FastAPI together on one free web service. Next.js forwards API and MCP traffic to FastAPI over loopback.
+
+The chat runtime calls the same **Model Context Protocol (MCP)** tools available to external clients. The planner can request a preview. The runtime keeps the confirmation ID, checks the user's reply and handles placement. The server independently verifies ownership, expiry and the cart contents.
+
+### Live endpoints
+
+| Link | What to expect |
+| --- | --- |
+| [Web app](https://twiggy-genie-api-p2kt.onrender.com/) | Sign in or create a demo account |
+| [Swagger UI](https://twiggy-genie-api-p2kt.onrender.com/docs) · [OpenAPI schema](https://twiggy-genie-api-p2kt.onrender.com/openapi.json) | Explore REST endpoints and request formats |
+| [Health](https://twiggy-genie-api-p2kt.onrender.com/health) | `{"status":"ok"}` when the API responds |
+| [Readiness](https://twiggy-genie-api-p2kt.onrender.com/ready) | `{"status":"ready"}` when the database and catalog are available |
+| [MCP endpoint](https://twiggy-genie-api-p2kt.onrender.com/mcp) | Requires a bearer token. A browser visit without one returns HTTP 401. |
+
+Use `https://twiggy-genie-api-p2kt.onrender.com` as the base URL. The path `/api` is a prefix for routes such as `/api/restaurants`. Opening `/api` by itself returns HTTP 404.
+
+## Connect an MCP client
+
+Choose **Streamable HTTP** and use `https://twiggy-genie-api-p2kt.onrender.com/mcp`. Each client acts on behalf of one user.
+
+<details>
+<summary><strong>Get a demo token and run your first search</strong></summary>
+
+This PowerShell example creates a fresh test profile and keeps its token in memory.
+
+```powershell
+$base = "https://twiggy-genie-api-p2kt.onrender.com"
+$body = '{"profile":{"diet":"veg","city":"Delhi","allergens":[],"budget":500}}'
+$session = Invoke-RestMethod -Method Post -Uri "$base/api/eval/token" -ContentType "application/json" -Body $body
+$headers = @{ Authorization = "Bearer $($session.token)" }
+Invoke-RestMethod -Uri "$base/api/restaurants?query=paneer&max_price=300" -Headers $headers
 ```
-Details, flows and the confirmation/guardrail design: [ARCHITECTURE.md](ARCHITECTURE.md).
 
-## Stack
-Python 3.12+, FastAPI, SQLAlchemy 2, Pydantic v2, Alembic, PostgreSQL (SQLite for tests), official MCP Python SDK
-(`mcp` **1.x**, pinned `<2`: the 2.x line renamed FastMCP/changed APIs), Gemini via `google-genai` behind a
-provider interface, Next.js 15 / React 19 / TypeScript / Tailwind.
+To use MCP Inspector, run `npx @modelcontextprotocol/inspector`. Configure the endpoint above and set the `Authorization` header to `Bearer <token>` using the value of `$session.token`. Select **List Tools**. Keep tokens out of Git, screenshots and shared configuration.
 
-## Setup
+</details>
+
+| Task | Tools |
+| --- | --- |
+| Discover | `search_restaurants`, `get_menu` |
+| Build a cart | `add_to_cart`, `view_cart` |
+| Check out | `preview_order`, `place_order` |
+| Follow up | `track_order`, `cancel_order` |
+
+Start with `search_restaurants` and `{"query":"paneer","dish_only":true,"max_price":300}`. Use a returned dish ID for `add_to_cart`. Show the user the result of `preview_order` before calling `place_order` with the latest confirmation ID. For totals above ₹2,000, obtain a second confirmation before sending `confirm_high_value=true`.
+
+## Run locally
+
+Use **Python 3.12**, **Node.js 22**, npm and Git. The commands below use SQLite and the rule-based planner. No Gemini key or hosted database is needed. The first run downloads the competition dataset.
+
 ```bash
-# 1. dataset (kept out of git)
-python scripts/download_dataset.py            # downloads + extracts into ./dataset (or pass a local zip path)
-# 2. backend
-cd backend && python -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
-cp ../.env.example .env                       # edit DATABASE_URL / GEMINI_API_KEY
-alembic upgrade head                          # create schema
-python scripts/import_dataset.py              # idempotent import (120 restaurants, 3000 dishes)
-uvicorn app.main:app --port 8000              # REST /docs, MCP at /mcp
-# 3. frontend
-cd ../frontend && cp .env.example .env.local && npm install && npm run dev
+git clone https://github.com/rishabhdkmjha/twiggy-genie.git
+cd twiggy-genie
 ```
-Default `DATABASE_URL` is a local SQLite file; for PostgreSQL use `postgresql://user:pw@host/db`.
-Full stack in containers: `docker compose up --build`.
 
-### Environment variables
-| Var | Purpose |
-|---|---|
-| `DATABASE_URL` | SQLAlchemy URL (`postgres://` and `postgresql://` accepted; Neon needs `?sslmode=require`) |
-| `LLM_PROVIDER` | `gemini` (default) or `rule-based` (offline planner, not an LLM) |
-| `GEMINI_API_KEY`, `GEMINI_MODEL` | **Required for the real agent.** Model default `gemini-3.8-flash` (example only, verify availability with your account) |
-| `CORS_ORIGINS` | Comma-separated frontend origins |
-| `MCP_INTERNAL_URL` | Where the agent reaches `/mcp` (default `http://127.0.0.1:$PORT/mcp`) |
-| `CONFIRMATION_TTL_SECONDS` (600), `HIGH_VALUE_THRESHOLD` (2000), `SIM_SPEED` (10) | Business tunables |
-| `LLM_PRICE_IN_PER_M`, `LLM_PRICE_OUT_PER_M` | Optional, to convert token counts to cost in eval reports |
-| `NEXT_PUBLIC_API_URL` | Frontend → backend URL |
+<details open>
+<summary><strong>Terminal 1 · Windows PowerShell</strong></summary>
 
-Keep secrets in backend settings only. Use LLM_PROVIDER=rule-based for a key-free demo. GET /ready checks catalog counts, GET /health checks liveness.
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+$env:LLM_PROVIDER = "rule-based"
+$env:DATABASE_URL = "sqlite:///./twiggy.db"
+Set-Location backend
+..\.venv\Scripts\python.exe -m alembic upgrade head
+..\.venv\Scripts\python.exe scripts\ensure_dataset.py
+..\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8000
+```
 
-## API
-Interactive docs at `/docs`. Auth is `Authorization: Bearer <token>`.
-`POST /api/auth/register|login|logout` · `GET|PUT /api/profile` · **`POST /api/eval/token`** ·
-`GET /api/restaurants` (filters: query, cuisine, max_price, min_rating, max_eta_minutes, city, min/max_spice, include_closed) ·
-`GET /api/restaurants/{id}/menu` · `GET /api/cart` · `POST /api/cart/items` · `DELETE /api/cart/items/{dish}` · `DELETE /api/cart` ·
-`POST /api/orders/preview` · `POST /api/orders` · `GET /api/orders[/{id}]` · `POST /api/orders/{id}/cancel` ·
-`POST /api/chat` (SSE) · `GET /api/chat/{id}` · `GET /api/events` (SSE order pushes) · `GET /health`.
+</details>
 
-## MCP: connect an external client
-Endpoint: `https://<backend-host>/mcp` (Streamable HTTP, stateless, JSON responses). Per-user bearer token required.
+<details>
+<summary><strong>Terminal 1 · macOS or Linux</strong></summary>
 
-**Get a test token** (fresh user each call, no signup):
 ```bash
-curl -s -X POST https://<backend-host>/api/eval/token -H 'content-type: application/json' \
-  -d '{"profile":{"diet":"veg","allergens":["peanuts"],"city":"Delhi","budget":500}}'
-# -> {"token":"tg_..."}
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r backend/requirements.txt
+export LLM_PROVIDER=rule-based
+export DATABASE_URL=sqlite:///./twiggy.db
+cd backend
+python -m alembic upgrade head
+python scripts/ensure_dataset.py
+python -m uvicorn app.main:app --port 8000
 ```
-Or sign up in the web app / `POST /api/auth/register` and use the returned token.
 
-**MCP Inspector:** `npx @modelcontextprotocol/inspector` → transport *Streamable HTTP*, URL `…/mcp`, add header
-`Authorization: Bearer tg_…` → *List tools* → call tools.
-**Claude Desktop / Cursor** (via `mcp-remote`):
-```json
-{"mcpServers":{"twiggy":{"command":"npx","args":["-y","mcp-remote","https://<backend-host>/mcp","--header","Authorization:Bearer tg_..."]}}}
-```
-Tools (exact names): `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`,
-`track_order`, `cancel_order`. Each has a description, typed input schema and typed output schema. Errors come back as
-`isError` results whose text contains JSON `{"code","message","details"}`.
+</details>
 
-Example flow:
-```
-search_restaurants {"query":"paneer","max_price":300,"min_spice":2}
-add_to_cart        {"dish_id":"D0076","quantity":2}
-preview_order      {}                          -> {"confirmation_id":"cf_...","total":...}
-place_order        {"confirmation_id":"cf_..."}  (only after the user confirms)
-track_order        {"order_id":"..."}
-```
-`add_to_cart` extras: `replace=true` sets the quantity (0 removes); `clear_existing=true` starts a new cart from another
-restaurant; `max_total` is an explicit user budget. Orders above ₹2000 need `confirm_high_value=true` on `place_order`.
+**Terminal 2** · Start in the repository root and keep Terminal 1 running.
 
-## Tests
 ```bash
-cd backend && pytest                                   # SQLite tests plus an optional Postgres race test
-TEST_POSTGRES_URL=postgresql://... pytest tests/test_postgres_concurrency.py   # 8 parallel place_order -> exactly 1 order
-cd ../frontend && npx tsc --noEmit && npm run build
+cd frontend
+npm ci
+npm run dev
 ```
-Deterministic suite covers: import idempotency/malformed data, auth + hashing + revocation, eval-token contract, every
-guardrail (allergen ×7 tokens, unknown/uncertain allergen, 4 diets, closed restaurant, budget incl. delivery fee,
->₹2000), confirmation (invalid, expired, reused, other user, cart changed, superseded, profile changed, DB-tampered
-cart), user isolation (REST and MCP), order lifecycle + simulator + invalid transitions + cancellation, prompt-injection
-neutralisation, the 8 MCP tools through the **official MCP client over real HTTP**, and the agent runtime gates (including
-order-status SSE push, "my usual" from real history, and a deliberately hostile scripted model that tries to place an order and to lie about it).
 
-## Evaluation (M6)
-Two separate things:
-1. **Deterministic backend tests**: above, no LLM.
-2. **Agent evaluation over all 40 sample intents** (`evaluation/runner.py`). Outcomes are checked through the public REST
-   API against an independent diet/allergen oracle, not backend code or the agent's own words.
+Open **[localhost:3000](http://localhost:3000)** for the app. Port 8000 serves [API docs](http://localhost:8000/docs) and [readiness](http://localhost:8000/ready). If the dataset download fails, run `python scripts/download_dataset.py <path-to-official-zip>` from the repository root and repeat the import step.
+
+<details>
+<summary><strong>Configuration and deployment</strong></summary>
+
+Set backend variables in `backend/.env` or your hosting environment. Keep credentials out of frontend variables and version control.
+
+| Variable | Purpose |
+| --- | --- |
+| `LLM_PROVIDER` | Choose `rule-based` for the demo or `gemini` for model-backed chat |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | Supply a private key and a model available to your account when enabling Gemini |
+| `DATABASE_URL` | SQLite locally or a PostgreSQL connection string with TLS for Neon |
+| `CORS_ORIGINS`, `NEXT_PUBLIC_API_URL` | Frontend and API origins for separate deployments |
+| `TWIGGY_COMBINED=1` | Enable the shared Render deployment at build time and runtime |
+| `MCP_INTERNAL_URL` | Override the agent's default loopback MCP endpoint |
+| `CONFIRMATION_TTL_SECONDS`, `HIGH_VALUE_THRESHOLD`, `SIM_SPEED` | Defaults are 600 seconds, ₹2,000 and 10× simulated time |
+
+For the current hosting setup, use [render.yaml](render.yaml) and the [startup script](backend/scripts/start.sh). Supply the Neon connection string privately in Render. Keep one API worker because live event subscriptions are held in memory. The [older deployment guide](docs/DEPLOYMENT.md) describes a separate frontend option.
+
+</details>
+
+## Tests and evaluation
+
+The backend suite for [release 02b7f26](https://github.com/rishabhdkmjha/twiggy-genie/commit/02b7f26) passed **87 tests**. One PostgreSQL concurrency test was skipped. The Next.js production build passed. The release was also checked against Render with a demo profile through preview and cart replacement, without placing an order.
+
+The [recorded rule-based evaluation](evaluation/reports/latest_rule-based.md) completed **35 of 40 cases** across 13 distinct prompts. The planner was developed with those prompts in view. This earlier benchmark measures the ordering pipeline on known examples. [Gemini evaluation](evaluation/reports/latest_gemini.md) has no recorded score.
+
+<details>
+<summary><strong>Reproduce the checks</strong></summary>
+
+From the repository root with the Python virtual environment activated and the dataset loaded, run the following commands.
+
 ```bash
-python evaluation/runner.py --provider rule-based        # offline, reproducible
-GEMINI_API_KEY=... python evaluation/runner.py --provider gemini
-python evaluation/runner.py --provider gemini --base-url https://<deployed-backend>
+python -m pytest backend/tests -q
+python evaluation/runner.py --provider rule-based
+cd frontend
+npm run lint
+npm run build
 ```
-Metrics: task success, hard constraint violations, avg tool calls, avg latency, token cost (priced only if you set the
-price env vars). Reports: `evaluation/reports/`.
 
-### Local evidence
+The [concurrency test](backend/tests/test_postgres_concurrency.py) requires `TEST_POSTGRES_URL` pointing to a dedicated, migrated PostgreSQL test database with the dataset loaded. It creates test orders. Use a disposable database.
 
-87 pytest cases passed including the PostgreSQL race. TypeScript and the Next.js production build passed. See [full output](docs/TEST_RESULTS.txt).
+</details>
 
-[Rule-based evaluation](evaluation/reports/latest_rule-based.md) scored **35/40** across 13 distinct prompts. The runner detected zero hard violations, averaging 1.85 tool calls and 472.9 ms per intent. No paid model calls. This stricter run checks specific dish names, quantity, ETA, spice, and high-value previews on applicable samples. All five misses count. See the audit for availability details. **No live Gemini score.**
+## Explore the code
 
-## Security model (summary)
-Diet, allergen, budget, open/closed, ownership and confirmation checks live in `backend/app/services/` and apply equally to
-REST, MCP and the agent. The agent cannot call `place_order` (hidden from the model, blocked if attempted); the runtime
-places orders only after a deterministic explicit-confirmation check of the latest preview, and a second confirmation above
-₹2000. Restaurant text is sanitised and treated as data. See ARCHITECTURE.md.
+| Start here | What to look for |
+| --- | --- |
+| [Web pages](frontend/app) · [Hooks](frontend/hooks) | Search, chat restoration and streaming order updates |
+| [Agent runtime](backend/app/agents/runtime.py) · [Planner](backend/app/agents/rule_based.py) | Tool selection, clarification and confirmation |
+| [MCP server](backend/app/mcp/server.py) · [REST routes](backend/app/api/routes.py) | Two interfaces to the same commerce services |
+| [Business rules](backend/app/services) · [Tests](backend/tests) | Dietary checks, pricing, order lifecycle and user isolation |
+| [Architecture notes](ARCHITECTURE.md) · [Evaluation runner](evaluation/runner.py) | Design background and how outcomes are measured |
 
-## Deployment
+**Demo limits** · Opening hours are informational. Availability follows the dataset's `is_open` flag. Cross-city orders use estimated travel within the restaurant's city. Chat streams tool events and sends the final reply in one chunk. Auth endpoints have no rate limiting.
 
-Use [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). The ZIP excludes the dataset, credentials, dependencies, generated builds and Git metadata. Local setup downloads the organiser files. Keep one API worker for in-memory live events. No hosted endpoint has been verified.
-
-## Known limitations
-- **Not deployed**; no live URLs exist. Deployment configs are untested on the real providers.
-- **Gemini integration unverified live** (`app/agents/gemini.py`); schema conversion and request building are implemented but
-  only the provider-independent runtime is covered by tests. Free-tier limits for Gemini were not verifiable from its docs.
-- Streaming is event-level (tool calls and results stream as they happen); the final reply text arrives as one chunk, not token-by-token.
-- Chat history is persisted server-side, but the web UI does not reload past conversations on refresh.
-- Unrecognised allergens (e.g. sesame, fish) cannot be verified against the dataset, so ordering is blocked for such users (fail-closed by design).
-- Cross-city orders (restaurant not in the profile city) are allowed, since the organisers' tests use fixed ids such as D0001 with arbitrary profile cities; their ETA is estimated as if delivered inside the restaurant's city and the cart shows a warning.
-- Dataset `open_hours` are informational; only `is_open` blocks orders (per the dataset README).
-- Limited Hinglish quantities and budget phrases work offline. No voice, shared cart or broad contextual ranking.
-- G2 ("my usual") works from real order history only (tested with the rule-based planner; with Gemini it relies on the model using `recent_orders` from server context, untested live). G3 order-status SSE push is tested (all 4 transitions delivered).
-- No rate limiting on auth endpoints.
-
-## Feature status
-See [current audit](docs/FINAL_AUDIT.md).
-
-## AI usage log
-Original handover credits Claude Code. Codex assisted with this revision, including code changes, test execution and documentation. The offline provider is a deterministic planner. Review the diff and demo the parts you can explain.
+**Development credits** · The original project handover credits Claude Code. Codex assisted with code changes, tests, deployment and documentation.
