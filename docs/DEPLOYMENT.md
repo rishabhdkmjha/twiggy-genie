@@ -1,71 +1,89 @@
-# Windows deployment checklist
+# Twiggy Genie · Deployment and operations
 
-Start with the ZIP extracted to a short path such as C:\Twiggy. Open PowerShell in the folder containing backend and frontend. All hosted steps are pending. Use synthetic accounts and addresses for demos.
+[Twiggy Genie](../README.md) · [Quick start](../QUICK_START.md) · [Architecture](../ARCHITECTURE.md) · [Testing](../docs/TESTING_GUIDE.md) · [Live demo](https://twiggy-genie-api-p2kt.onrender.com/)
 
-## 1 · Rehearse locally
+**Current topology** · One Render web service serves the Next.js app and FastAPI on the same public domain. A Neon PostgreSQL database holds the catalog, profiles, carts, conversations and simulated orders. This setup works without a separate Vercel deployment.
 
-Install Python 3.12, Git and Node 22. Run in PowerShell. No activation or execution-policy changes needed.
+[Open the app](https://twiggy-genie-api-p2kt.onrender.com/) · [API docs](https://twiggy-genie-api-p2kt.onrender.com/docs) · [Health](https://twiggy-genie-api-p2kt.onrender.com/health) · [Readiness](https://twiggy-genie-api-p2kt.onrender.com/ready)
 
-~~~powershell
-$env:PYTHONUTF8="1"
-py -3.12 scripts/download_dataset.py
-Set-Location backend
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m alembic upgrade head
-.\.venv\Scripts\python.exe scripts/import_dataset.py
-$env:LLM_PROVIDER="rule-based"
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8000
-~~~
+## What starts where
 
-If downloading fails, pass the official ZIP path as a quoted argument to scripts/download_dataset.py. Check http://localhost:8000/ready. Keep that terminal open. In a second PowerShell at the project root run
+```mermaid
+flowchart LR
+    A["GitHub main"] --> B["Render build"]
+    B --> C["Migrate and check catalog"]
+    C --> D["Next.js on public PORT"]
+    D -->|API and MCP| E["Uvicorn on loopback 8000"]
+    E --> F[("Neon PostgreSQL")]
+```
 
-~~~powershell
-Set-Location frontend
-npm.cmd ci
-npm.cmd run dev
-~~~
+| Source of truth | What it controls |
+| --- | --- |
+| [render.yaml](../render.yaml) | Service plan, Python and Node versions, build commands, environment and health check |
+| [start.sh](../backend/scripts/start.sh) | Migrations, dataset import, process startup and shutdown |
+| [next.config.mjs](../frontend/next.config.mjs) | Same-origin browser requests and forwarding to FastAPI |
+| [ensure_dataset.py](../backend/scripts/ensure_dataset.py) | Catalog counts and the first import |
 
-Open http://localhost:3000. If a port is occupied, stop only your own previous server or select another port. For another API port set PORT and pass the same --port, update NEXT_PUBLIC_API_URL before starting Next. For a different web origin set CORS_ORIGINS before starting FastAPI.
+## Deploy a separate copy
 
-## 2 · Publish source
+1. **Rehearse locally.** Run the [local setup](../README.md#run-locally) and check the [test guide](TESTING_GUIDE.md). Use a dedicated database for each environment.
+2. **Prepare PostgreSQL.** Create a Neon project and obtain a direct connection string. Preserve its TLS query parameters. Store the URL privately as `DATABASE_URL` in the hosting settings.
+3. **Connect GitHub.** Create a Render Blueprint from your copy of the repository. Keep the root at the repository level so the build can access both applications and the dataset script. Review the proposed plan, usage allowances and billing controls before applying.
+4. **Build both applications.** The blueprint installs Python dependencies, runs `npm ci --include=dev` and builds Next.js. Set `TWIGGY_COMBINED=1` for both build and runtime. Changing only the runtime setting leaves the existing browser bundle unchanged.
+5. **Start the service.** Render runs `bash backend/scripts/start.sh`. Startup migrates the database, checks the catalog and starts both processes. Give the public port to Next.js. The API and internal MCP client use port 8000 on loopback.
+6. **Verify the release.** Check the deployed commit, then complete the acceptance steps below. A healthy Python process alone cannot confirm that the frontend was built correctly.
 
-- [ ] Create an empty private GitHub repository. Check organiser visibility rules before submitting. The ZIP excludes Git history. From the root run the following, replacing OWNER and REPO.
+### Configuration checklist
 
-~~~powershell
-git init -b main
-git add .
-git status --short
-git ls-files dataset
-~~~
+| Variable | Combined deployment |
+| --- | --- |
+| `DATABASE_URL` | Required private PostgreSQL URL. Never place this in a public browser variable. |
+| `TWIGGY_COMBINED` | `1` activates same-origin routing and the two-process startup script. |
+| `LLM_PROVIDER` | `rule-based` for the public demo. No model key required. |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | Only for optional Gemini use. Verify model access and spending limits first. |
+| `DATASET_DIR` | `../dataset` relative to the backend directory. |
+| `PORT` | Supplied by the host. Leave `MCP_INTERNAL_URL` unset for loopback. |
 
-Only dataset/.gitkeep belongs under dataset. Check the staged files for private configuration, local databases, tokens and personal data. Keep environment examples only. Then run
+<details>
+<summary><strong>Alternative · Serve the frontend separately</strong></summary>
 
-~~~powershell
-git commit -m "Twiggy Genie submission"
-git remote add origin https://github.com/OWNER/REPO.git
-git push -u origin main
-~~~
+For a separate Next.js host such as Vercel, set the frontend root to `frontend` and leave `TWIGGY_COMBINED` unset on both services. Set `NEXT_PUBLIC_API_URL` to the HTTPS API origin without a trailing slash or `/api`. Rebuild the frontend. Set `CORS_ORIGINS` on the backend to the exact web origin. The API-only startup branch listens directly on the host's public port.
 
-## 3 · Neon and Render
+This is an optional configuration. The public demo uses the combined deployment.
 
-- [ ] Create a dedicated Neon project and copy the direct PostgreSQL URL from Connect. Preserve its TLS query parameters. Keep the URL in the hosting secret settings. Use a region near the API.
-- [ ] In Render create a Blueprint from the repository. Check render.yaml. Alternatively use a Python web service at repo root, build with **pip install -r backend/requirements.txt**, start with **bash backend/scripts/start.sh**, health path **/health**. Use one worker. Leave PORT to Render and MCP_INTERNAL_URL unset.
-- [ ] Supply DATABASE_URL, CORS_ORIGINS and GEMINI_API_KEY privately. Set GEMINI_MODEL to a function-calling model enabled for your account. Treat the example value as unverified. For an offline deployment select LLM_PROVIDER=rule-based and omit the Gemini key in a manual service. Keep HIGH_VALUE_THRESHOLD=2000.
-- [ ] Check migration and import logs. Boot stops on import failure. If the provider cannot fetch data, import locally first. In backend/.env put DATABASE_URL on a single line using a text editor, run the two migration/import commands above, then remove the local secret setting and restart the service. Avoid sharing logs containing connection details.
-- [ ] GET /health must return ok. Check /ready for ready after boot. It checks table counts and DB access. It does not test the LLM. Verify a real menu and an authenticated MCP call separately.
+</details>
 
-## 4 · Vercel and monitoring
+## Release acceptance
 
-- [ ] Import the same repo into Vercel. Choose frontend as root, Next.js, and set NEXT_PUBLIC_API_URL to the HTTPS API origin with no trailing slash or /api. Redeploy after changes. No private values belong in public variables.
-- [ ] Set Render CORS_ORIGINS to the exact HTTPS frontend origin. Use a comma between origins. Confirm the browser sends requests to Render. Check signup, profile, preview, confirm, tracking, logout and mobile layout in a fresh window.
-- [ ] In UptimeRobot add an HTTP(S) monitor for the backend /health and verify an alert contact. Choose an interval within plan limits. Use /ready before judging. A successful liveness probe cannot guarantee a warm service or working checkout. Allow time for cold starts.
-- [ ] Check quotas, idle policies and billing controls before enabling external traffic. Persistent subscribers keep the simulator active. Use the offline planner for rehearsals. Set usage limits before exposing Gemini. Do not assume free hosting guarantees availability.
+| Check | Expected result |
+| --- | --- |
+| `GET /health` | HTTP 200 and `{"status":"ok"}`. No database query. |
+| `GET /ready` | HTTP 200 and `{"status":"ready"}`. Counts meet the 120 restaurant and 3,000 dish thresholds. |
+| `GET /` and `GET /signup` | The website loads and signup offers six cities. |
+| `GET /docs` | Swagger UI loads the [OpenAPI document](https://twiggy-genie-api-p2kt.onrender.com/openapi.json). |
+| `GET /mcp` without a token | HTTP 401. Use an [authenticated client](../README.md#connect-an-mcp-client) to list the eight tools. |
+| Synthetic profile | Search, preview, edit the cart and reload chat. A stale preview must lose its confirmation control. |
 
-## 5 · Live acceptance
+The public host is `https://twiggy-genie-api-p2kt.onrender.com`. Replace it with your own origin when checking a separate deployment. For a quick read-only check in PowerShell, run the following.
 
-Use a disposable test profile. Obtain a bearer via POST /api/eval/token with body {"profile":{"diet":"veg","city":"Delhi","allergens":[]}}. Keep the response private. In MCP Inspector choose Streamable HTTP, your backend /mcp and Authorization bearer header. List exactly eight tools. Search, open a menu, add an eligible item, preview, confirm deliberately, track and cancel early. Confirm a second use of the same preview fails in the automated suite. Never put a real token into a screen recording.
+```powershell
+$base = "https://twiggy-genie-api-p2kt.onrender.com"
+Invoke-RestMethod "$base/health"
+Invoke-RestMethod "$base/ready"
+(Invoke-RestMethod "$base/openapi.json").info
+```
 
-For live AI, configure GEMINI_API_KEY and GEMINI_MODEL privately in the terminal environment. From backend run **.\\.venv\\Scripts\\python.exe scripts/check_gemini.py --e2e https://YOUR-API**. From repo root run **backend\\.venv\\Scripts\\python.exe evaluation/runner.py --provider gemini --base-url https://YOUR-API --limit 1**. Check usage and quota before repeating without --limit. The runner drives the agent locally against remote MCP. Also exercise hosted /api/chat through the web app. Record the model, date, URLs and observed numbers. Optional LLM_PRICE_IN_PER_M and LLM_PRICE_OUT_PER_M must match that model's USD rates.
+## If something goes wrong
 
-Reference guides for [GitHub](https://docs.github.com/en/migrations/importing-source-code/using-the-command-line-to-import-source-code/adding-locally-hosted-code-to-github), [Neon](https://neon.com/docs/connect/connect-from-any-app), [Render](https://render.com/docs/free), [Vercel](https://vercel.com/docs/environment-variables), [Gemini](https://ai.google.dev/gemini-api/docs/models) and [UptimeRobot](https://uptimerobot.com/).
+| Symptom | First action |
+| --- | --- |
+| First request stalls | Allow the free instance to wake up. Check build and startup logs before retrying a write. |
+| No port detected | Inspect migration and catalog logs. The ports open after import. Verify database connectivity and dataset access. |
+| `/health` works but `/ready` fails | Check database access, schema revision and catalog counts. Avoid clearing a live database to force a reimport. |
+| `/login` returns 404 | Verify the deployed revision, Next.js build and combined-mode flag. |
+| `/api` returns 404 | Use an actual route such as `/api/restaurants` with authentication. |
+| Chat works but updates stop | Check event streaming, reconnect and consult Orders. The event bus is local to one API worker. |
+
+For a failed rollout, record the failing commit and restore the last known working application revision after checking schema compatibility. A code rollback does not undo database migrations. Keep a database recovery point before schema changes.
+
+[Testing guide](TESTING_GUIDE.md) · [Maintainer handover](../PROJECT_HANDOVER.md) · [Release evidence](FINAL_AUDIT.md)

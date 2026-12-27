@@ -176,7 +176,7 @@ Set backend variables in `backend/.env` or your hosting environment. Keep creden
 | `MCP_INTERNAL_URL` | Override the agent's default loopback MCP endpoint |
 | `CONFIRMATION_TTL_SECONDS`, `HIGH_VALUE_THRESHOLD`, `SIM_SPEED` | Defaults are 600 seconds, ₹2,000 and 10× simulated time |
 
-For the current hosting setup, use [render.yaml](render.yaml) and the [startup script](backend/scripts/start.sh). Supply the Neon connection string privately in Render. Keep one API worker because live event subscriptions are held in memory. The [older deployment guide](docs/DEPLOYMENT.md) describes a separate frontend option.
+For the current hosting setup, use [render.yaml](render.yaml) and the [startup script](backend/scripts/start.sh). Supply the Neon connection string privately in Render. Keep one API worker because live event subscriptions are held in memory. The [deployment guide](docs/DEPLOYMENT.md) covers the combined service, troubleshooting and an optional separate frontend.
 
 </details>
 
@@ -202,6 +202,17 @@ npm run build
 The [concurrency test](backend/tests/test_postgres_concurrency.py) requires `TEST_POSTGRES_URL` pointing to a dedicated, migrated PostgreSQL test database with the dataset loaded. It creates test orders. Use a disposable database.
 
 </details>
+
+## Documentation
+
+| I want to… | Start here |
+| --- | --- |
+| Try the app or present it to a reviewer | [Quick start](QUICK_START.md) · [Four-minute demo](docs/DEMO.md) |
+| Run a local copy | [Windows setup](docs/WINDOWS_SETUP_GUIDE.md) · [macOS and Linux](#run-locally) |
+| Understand the design | [Architecture and checkout diagrams](ARCHITECTURE.md) · [Phase 1 decisions](docs/PHASE1_ANALYSIS_AND_PLAN.md) |
+| Check the evidence | [Requirements matrix](docs/REQUIREMENTS_MATRIX.md) · [Engineering audit](docs/FINAL_AUDIT.md) |
+| Reproduce results | [Testing guide](docs/TESTING_GUIDE.md) · [Rule-based report](evaluation/reports/latest_rule-based.md) · [Gemini status](evaluation/reports/latest_gemini.md) |
+| Maintain or deploy the service | [Handover](PROJECT_HANDOVER.md) · [Deployment and operations](docs/DEPLOYMENT.md) |
 
 ## Explore the code
 

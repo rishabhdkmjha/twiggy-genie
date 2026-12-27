@@ -1,20 +1,37 @@
-# Evaluation report: rule-based
+# Rule-based evaluation · 35 of 40 cases passed
 
-- Run at: 20261225T070255Z  |  target: in-process app, SQLite throw-away DB, real /mcp over HTTP
-- Provider kind: **deterministic rule-based planner (NOT an LLM)**
-- Intents run: 40 across 13 distinct prompts
-- Caveat: The rule-based planner was written with these intents in view, so its score shows the pipeline and guardrails work end to end; it is NOT evidence that an LLM agent, or hidden tests, will score the same.
+[Project overview](../../README.md) · [Raw JSON](eval_rule-based_20261225T070255Z.json) · [Reproduce the run](../../docs/TESTING_GUIDE.md#reproduce-the-evaluation) · [Gemini status](latest_gemini.md)
 
-| Metric | Value |
-|---|---|
-| Task success | 35/40 (87.5%) |
-| Constraint violations (hard safety) | 0 in 0 intents |
-| Avg tool calls / intent | 1.85 |
-| Avg latency / intent | 873.1 ms |
-| Tokens in/out | 0 / 0 |
-| Estimated cost | 0.0 (rule-based planner makes no LLM calls) |
+**25 December 2026 · 07:02:55 UTC**
+
+The deterministic planner ran against an in-process application and a disposable SQLite database. Tool calls used a real MCP server over HTTP. This run predates the later deployed search changes.
+
+| Metric | Recorded result |
+| --- | ---: |
+| Successful cases | **35 / 40 (87.5%)** |
+| Missed cases | 5 |
+| Distinct prompts | 13 |
+| Hard constraint violations detected | 0 |
+| Mean tool calls per case | 1.85 |
+| Mean latency per case | 873.1 ms |
+| Model input and output tokens | 0 / 0 |
+| Estimated model cost | $0.00 |
+
+The planner was developed with these prompts in view. Repeated requests use different profiles and cities. The results describe this sample only. Zero detected violations cannot establish that every response was correct.
+
+## Where the five cases fell short
+
+| Cases | Request | Outcome |
+| --- | --- | --- |
+| Case 5 | Ten paneer biryanis in Pune | No qualifying high-value preview and second-confirmation warning. |
+| 15, 29 | Chicken biryani for two in Delhi or Pune | No matching preview from the available menus. |
+| 20, 34 | Dessert under ₹150 in Mumbai or Hyderabad | No priced proposal satisfying the profile and delivered budget. |
+
+The scorer keeps unavailable requests in the denominator. See the [audit](../../docs/FINAL_AUDIT.md#how-to-read-the-benchmark) for the menu and budget constraints.
 
 ## Per-intent results
+
+The original rows below retain their request text, expectations, tool counts, timings and outcomes. The profile column uses `diet/allergens/city`. Timing is in milliseconds.
 
 | # | Request | Profile | Expected | Result | Tools | ms | Failure / violation |
 |---|---|---|---|---|---|---|---|
